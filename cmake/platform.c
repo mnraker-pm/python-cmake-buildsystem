@@ -97,6 +97,24 @@ char *PLATFORM_TRIPLET =
         "sparc64-linux-gnu"
 # elif defined(__sparc__)
         "sparc-linux-gnu"
+# elif defined(__riscv)
+#  if __riscv_xlen == 32
+        "riscv32-linux-gnu"
+#  elif __riscv_xlen == 64
+        "riscv64-linux-gnu"
+#  else
+#       "unknown platform triplet"
+#  endif
+# elif defined(__loongarch__) && defined(__loongarch_lp64)
+#  if defined(__loongarch_soft_float)
+        "loongarch64-linux-gnusf"
+#  elif defined(__loongarch_single_float)
+        "loongarch64-linux-gnuf32"
+#  elif defined(__loongarch_double_float)
+        "loongarch64-linux-gnu"
+#  else
+#       "unknown platform triplet"
+#  endif
 # else
 #       "unknown platform triplet"
 # endif
@@ -108,10 +126,16 @@ char *PLATFORM_TRIPLET =
 # else
 #       "unknown platform triplet"
 # endif
+#elif defined(__FreeBSD__)
+        ""
+#elif defined(sun) || defined(__sun)
+        ""
 #elif defined(__gnu_hurd__)
         "i386-gnu"
 #elif defined(__APPLE__)
         "darwin"
+#elif defined(__COSMOPOLITAN__)
+        "cosmo"
 #else
 #       "unknown platform triplet"
 #endif

@@ -98,6 +98,9 @@
 /* Define to 1 if you have the `bind' function. [Python 3.11] */
 #cmakedefine HAVE_BIND 1
 
+/* Define to 1 if you have the `bind' function. [Python 3.11] */
+#cmakedefine HAVE_BIND 1
+
 /* Define to 1 if you have the `bind_textdomain_codeset' function. */
 #cmakedefine HAVE_BIND_TEXTDOMAIN_CODESET 1
 
@@ -557,6 +560,9 @@
 /* Define to 1 if you have the `getnameinfo' function. */
 #cmakedefine HAVE_GETNAMEINFO 1
 
+/* Define if you have the 'getppid' function. [Python 3.11] */
+#cmakedefine HAVE_GETPPID 1
+
 /* Define if you have the 'getpagesize' function. */
 #cmakedefine HAVE_GETPAGESIZE 1
 
@@ -902,6 +908,18 @@
 
 /* Define to 1 if you have the <ndbm.h> header file. [Python 3.11] */
 #cmakedefine HAVE_NDBM_H 1
+
+/* Define to 1 if you have the <ncurses/panel.h> header file. */
+#cmakedefine HAVE_NCURSES_PANEL_H 1
+
+/* Define to 1 if you have the <ncursesw/panel.h> header file. */
+#cmakedefine HAVE_NCURSESW_PANEL_H 1
+
+/* Define to 1 if you have the <panel.h> header file. */
+#cmakedefine HAVE_PANEL_H 1
+
+/* Define to 1 if you have the <netdb.h> header file. */
+#cmakedefine HAVE_NETDB_H 1
 
 /* Define to 1 if you have the <ndir.h> header file, and it defines `DIR'. */
 #cmakedefine HAVE_NDIR_H 1
@@ -1368,6 +1386,9 @@
 /* Define to 1 if you have the `sysconf' function. */
 #cmakedefine HAVE_SYSCONF 1
 
+/* Define to 1 if you have the `system' function. [Python 3.11] */
+#cmakedefine HAVE_SYSTEM 1
+
 /* Define to 1 if you have the <sysexits.h> header file. */
 #cmakedefine HAVE_SYSEXITS_H 1
 
@@ -1741,6 +1762,9 @@
 /* Defined if Python is built as a shared library. */
 #cmakedefine Py_ENABLE_SHARED
 
+/* Define if you want to disable the GIL */
+#cmakedefine Py_GIL_DISABLED 1
+
 /* Define as the size of the unicode type. [Python 2.7 to 3.2] */
 #cmakedefine Py_UNICODE_SIZE @Py_UNICODE_SIZE@
 
@@ -1780,6 +1804,7 @@
 
 /* The size of `long', as computed by sizeof. */
 #cmakedefine SIZEOF_LONG @SIZEOF_LONG@
+#cmakedefine ALIGNOF_LONG @SIZEOF_LONG@
 
 /* The size of `long double', as computed by sizeof. */
 #cmakedefine SIZEOF_LONG_DOUBLE @SIZEOF_LONG_DOUBLE@
@@ -1804,6 +1829,10 @@
 
 /* The size of `size_t', as computed by sizeof. */
 #cmakedefine SIZEOF_SIZE_T @SIZEOF_SIZE_T@
+#cmakedefine ALIGNOF_SIZE_T @SIZEOF_SIZE_T@
+
+/* The size of `size_t', as computed by alignof. */
+#cmakedefine ALIGNOF_SIZE_T @SIZEOF_SIZE_T@
 
 /* The size of `time_t', as computed by sizeof. */
 #cmakedefine SIZEOF_TIME_T @SIZEOF_TIME_T@
@@ -1930,7 +1959,10 @@
 # endif
 #else
 # ifndef WORDS_BIGENDIAN
-#cmakedefine WORDS_BIGENDIAN
+#cmakedefine WORDS_BIGENDIAN 1
+#  if WORDS_BIGENDIAN == 0
+#   undef WORDS_BIGENDIAN
+#  endif
 # endif
 #endif
 

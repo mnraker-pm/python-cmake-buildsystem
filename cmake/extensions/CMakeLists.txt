@@ -50,6 +50,18 @@ if(PY_VERSION VERSION_GREATER_EQUAL "3.12")
     set(IS_PY3_12_OR_GREATER 1)
 endif()
 
+set(NOT_COSMOPOLITAN 1)
+if(Cosmopolitan)
+    set(NOT_COSMOPOLITAN 0)
+endif()
+
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    if(WITH_MIMALLOC)
+        add_definitions(-DWITH_MIMALLOC)
+        include_directories(${SRC_DIR}/Include/internal/mimalloc)
+    endif()
+endif()
+
 add_python_extension(array ${WIN32_BUILTIN} SOURCES arraymodule.c)
 add_python_extension(audioop ${WIN32_BUILTIN}
     REQUIRES
@@ -67,6 +79,9 @@ add_python_extension(cmath
         cmathmodule.c
     LIBRARIES
         ${M_LIBRARIES})
+if(PY_VERSION VERSION_LESS "3.13")
+    add_python_extension(audioop ${WIN32_BUILTIN} REQUIRES HAVE_LIBM SOURCES audioop.c LIBRARIES ${M_LIBRARIES})
+endif()
 add_python_extension(_codecs_cn ${WIN32_BUILTIN} SOURCES cjkcodecs/_codecs_cn.c)
 add_python_extension(_codecs_hk ${WIN32_BUILTIN} SOURCES cjkcodecs/_codecs_hk.c)
 add_python_extension(_codecs_iso2022 ${WIN32_BUILTIN} SOURCES cjkcodecs/_codecs_iso2022.c)
@@ -89,7 +104,7 @@ add_python_extension(${crypt_NAME}
 )
 
 add_python_extension(_csv ${WIN32_BUILTIN} SOURCES _csv.c)
-add_python_extension(_ctypes_test NEVER_BUILTIN REQUIRES HAVE_LIBM SOURCES _ctypes/_ctypes_test.c LIBRARIES ${M_LIBRARIES})
+add_python_extension(_ctypes_test NEVER_BUILTIN REQUIRES HAVE_LIBM NOT_COSMOPOLITAN SOURCES _ctypes/_ctypes_test.c LIBRARIES ${M_LIBRARIES})
 
 add_python_extension(_datetime ${WIN32_BUILTIN}
     REQUIRES
@@ -541,6 +556,13 @@ add_python_extension(_wmi
         wbemuuid
 )
 
+if(PY_VERSION VERSION_GREATER_EQUAL "3.12")
+    add_python_extension(_wmi REQUIRES WIN32 IS_PY3
+        SOURCES ${SRC_DIR}/PC/_wmimodule.cpp
+        LIBRARIES propsys wbemuuid
+    )
+endif()
+
 # Multiprocessing is different on unix and windows
 if(UNIX)
     set(_multiprocessing3_SOURCES )
@@ -655,6 +677,16 @@ if(
       set(ffi_building 1)
       set(ffi_static_build 1)
     endif()
+    set(ctypes_extra_definitions )
+    if(Cosmopolitan)
+        set(COSMO_CTYPES_GENERATED_DIR ${CMAKE_CURRENT_BINARY_DIR}/cosmo_ctypes)
+        file(MAKE_DIRECTORY ${COSMO_CTYPES_GENERATED_DIR})
+        include(${PROJECT_SOURCE_DIR}/cmake/cosmo_ctypes/GenerateSymtab.cmake)
+        list(APPEND ctypes_COMMON_SOURCES
+            ${COSMO_CTYPES_GENERATED_DIR}/cosmo_symtab.c
+            ${PROJECT_SOURCE_DIR}/cmake/cosmo_ctypes/dlfcn_shim.c)
+        list(APPEND ctypes_extra_definitions COSMO_CTYPES)
+    endif()
     add_python_extension(_ctypes
         REQUIRES
             LibFFI_INCLUDE_DIR
@@ -668,6 +700,7 @@ if(
             $<$<BOOL:${ctypes_malloc_closure}>:USING_MALLOC_CLOSURE_DOT_C=1>
             $<$<BOOL:${ffi_building}>:FFI_BUILDING>
             $<$<BOOL:${ffi_static_build}>:FFI_STATIC_BUILD>
+            ${ctypes_extra_definitions}
         INCLUDEDIRS
             ${LibFFI_INCLUDE_DIR}
         LIBRARIES
@@ -1033,11 +1066,25 @@ add_python_extension(_typing ALWAYS_BUILTIN
     SOURCES
         _typingmodule.c
 )
-add_python_extension(_xxinterpchannels ALWAYS_BUILTIN
+if(PY_VERSION VERSION_LESS "3.13")
+    add_python_extension(_xxinterpchannels ALWAYS_BUILTIN
+        REQUIRES
+            IS_PY3_12_OR_GREATER
+        SOURCES
+            _xxinterpchannelsmodule.c
+    )
+endif()
+add_python_extension(_interpreters ALWAYS_BUILTIN
     REQUIRES
-        IS_PY3_12_OR_GREATER
+        IS_PY3_13_OR_GREATER
     SOURCES
-        _xxinterpchannelsmodule.c
+        _interpretersmodule.c
+)
+add_python_extension(_sysconfig ALWAYS_BUILTIN
+    REQUIRES
+        IS_PY3_13_OR_GREATER
+    SOURCES
+        _sysconfig.c
 )
 
 # Extensions that depend on other libraries
@@ -1068,8 +1115,12 @@ add_python_extension(_bz2
 set(curses_common_REQUIRES CURSES_LIBRARIES)
 set(curses_common_LIBRARIES ${CURSES_LIBRARIES})
 if(WITH_STATIC_DEPENDENCIES)
-    list(APPEND curses_common_REQUIRES TINFO_LIBRARY GPM_LIBRARY)
-    list(APPEND curses_common_LIBRARIES ${TINFO_LIBRARY} ${GPM_LIBRARY})
+    list(APPEND curses_common_REQUIRES TINFO_LIBRARY)
+    list(APPEND curses_common_LIBRARIES ${TINFO_LIBRARY})
+    if(GPM_LIBRARY)
+        list(APPEND curses_common_REQUIRES GPM_LIBRARY)
+        list(APPEND curses_common_LIBRARIES ${GPM_LIBRARY})
+    endif()
 endif()
 add_python_extension(_curses_panel
     REQUIRES ${curses_common_REQUIRES} PANEL_LIBRARIES "HAVE_PANEL_H OR HAVE_NCURSES_PANEL_H"

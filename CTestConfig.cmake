@@ -1,5 +1,3 @@
-set(CTEST_PROJECT_NAME "Python")
-set(CTEST_NIGHTLY_START_TIME "3:00:00 UTC")
 
 set(CTEST_DROP_METHOD "https")
 set(CTEST_DROP_SITE "open.cdash.org")

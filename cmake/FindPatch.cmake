@@ -38,12 +38,20 @@ if(CMAKE_HOST_WIN32)
     )
 endif()
 
-# First search the PATH
-find_program(Patch_EXECUTABLE
-  NAME patch
-  PATHS ${_patch_path}
-  DOC ${_doc}
+if(FreeBSD)
+  find_program(Patch_EXECUTABLE
+    NAME gpatch
+    PATHS ${_patch_path}
+    DOC ${_doc}
   )
+else()
+  # First search the PATH
+  find_program(Patch_EXECUTABLE
+    NAME patch
+    PATHS ${_patch_path}
+    DOC ${_doc}
+  )
+endif()
 
 if(CMAKE_HOST_WIN32)
   # Now look for installations in Git/ directories under typical installation
@@ -65,7 +73,10 @@ if(Patch_EXECUTABLE AND NOT TARGET Patch::patch)
                   OUTPUT_STRIP_TRAILING_WHITESPACE
                   )
   set(_patch_version_regex ".*patch ([0-9]+\\.[0-9]+\\.[0-9]+)")
+  set(_patch_version_regex2 ".*patch ([0-9]+\\.[0-9]+)")
   if(patch_version MATCHES "${_patch_version_regex}")
+    set(Patch_VERSION ${CMAKE_MATCH_1})
+  elseif(patch_version MATCHES "${_patch_version_regex2}")
     set(Patch_VERSION ${CMAKE_MATCH_1})
   endif()
 endif()

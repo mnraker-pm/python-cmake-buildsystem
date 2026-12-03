@@ -2,6 +2,13 @@ add_definitions(-DPy_BUILD_CORE)
 add_definitions(-DPy_BUILD_CORE_BUILTIN)
 add_definitions(-DNDEBUG)
 
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    if(WITH_MIMALLOC)
+        add_definitions(-DWITH_MIMALLOC)
+        include_directories(${SRC_DIR}/Include/internal/mimalloc)
+    endif()
+endif()
+
 set(MODULE_SOURCES # Equivalent to MODULE_OBJS in Makefile.pre
     ${SRC_DIR}/Modules/gcmodule.c
     ${SRC_DIR}/Modules/main.c
@@ -70,6 +77,40 @@ if(WIN32 AND PY_VERSION VERSION_LESS "3.11")
     if(ENABLE_TKINTER)
         set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${PYTHONHOME_ESCAPED}\\\\lib-tk")
     endif()
+    set(PYTHON_FEATURE_POSTFIX )
+    if(WITH_FREE_THREADING)
+        set(PYTHON_FEATURE_POSTFIX "t")
+    endif()
+    add_definitions(-DPY3_DLLNAME="python3${PYTHON_FEATURE_POSTFIX}${CMAKE_DEBUG_POSTFIX}")
+    add_definitions(-DPYTHON_DLL_NAME="python${PY_VERSION_MAJOR}${PY_VERSION_MINOR}${PYTHON_FEATURE_POSTFIX}")
+    if(PY_VERSION VERSION_LESS "3.11")
+        list(APPEND MODULE_SOURCES
+            ${SRC_DIR}/PC/getpathp.c
+        )
+        # HACK To workaround limitation in escaping logic of CMake, the pythonpath
+        #      separator is conditionally set depending of the version of Visual Studio.
+        #      See http://cmake.org/Bug/view.php?id=14073
+        if( ("${MSVC_VERSION}" VERSION_GREATER "1599") AND ("${CMAKE_GENERATOR}" MATCHES "^Visual Studio") )
+            set(PATHSEP "%3B")
+        elseif( (${MSVC}) AND ("${CMAKE_GENERATOR}" MATCHES "^Ninja") )
+            set(PATHSEP "\;")
+        elseif( (${MSVC}) AND ("${CMAKE_GENERATOR}" MATCHES "^NMake") )
+            set(PATHSEP "\;")
+        elseif(MINGW)
+            set(PATHSEP "\;")
+        else()
+            set(PATHSEP ";")
+        endif()
+        string(REPLACE "/" "\\\\" PYTHONHOME_ESCAPED ${PYTHONHOME})
+        string(REPLACE "/" "\\\\" EXTENSION_INSTALL_DIR_ESCAPED ${EXTENSION_INSTALL_DIR})
+        set(PYTHONPATH "${EXTRA_PYTHONPATH}")
+        set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${PYTHONHOME_ESCAPED}")
+        set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${EXTENSION_INSTALL_DIR_ESCAPED}")
+        set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${EXTENSION_INSTALL_DIR_ESCAPED}\\\\${CMAKE_CFG_INTDIR}")
+        set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${PYTHONHOME_ESCAPED}\\\\plat-${PY_PLATFORM}")
+        if(ENABLE_TKINTER)
+            set(PYTHONPATH "${PYTHONPATH}${PATHSEP}.\\\\${PYTHONHOME_ESCAPED}\\\\lib-tk")
+        endif()
 
     set(_wide_char_modifier "L")
 
@@ -120,6 +161,19 @@ set(PARSER_COMMON_SOURCES # Equivalent to POBJS in Makefile.pre
     # Introduced in Python 3.11
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.11>:${SRC_DIR}/Parser/action_helpers.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.11>:${SRC_DIR}/Parser/pegen_errors.c>
+
+    # Removed in Python 3.13
+    $<$<VERSION_LESS:${PY_VERSION},3.12>:${SRC_DIR}/Parser/tokenizer.c>
+
+    # Introdusced in Python 3.13
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/buffer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/lexer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/lexer/state.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/string_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/readline_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/utf8_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/file_tokenizer.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Parser/tokenizer/helpers.c>
 )
 
 set(OBJECT_COMMON_SOURCES # Equivalent to OBJECT_OBJS in Makefile.pre
@@ -315,6 +369,20 @@ set(PYTHON_COMMON_SOURCES
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/legacy_tracing.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/perf_trampoline.c>
     $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>:${SRC_DIR}/Python/tracemalloc.c>
+
+    # Introduced in Python 3.13
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/brc.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/critical_section.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/crossinterp.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc_free_threading.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/gc_gil.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/instruction_sequence.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/interpconfig.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/lock.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/object_stack.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/parking_lot.c>
+    $<$<VERSION_GREATER_EQUAL:${PY_VERSION},3.13>:${SRC_DIR}/Python/qsbr.c>
 )
 
 if(UNIX)
@@ -514,7 +582,12 @@ add_executable(_freeze_importlib
   $<$<AND:$<BOOL:${WIN32}>,$<VERSION_GREATER_EQUAL:${PY_VERSION},3.11>>:${PROJECT_BINARY_DIR}/CMakeFiles/config_minimal.c>
 
   ${LIBPYTHON_OMIT_FROZEN_SOURCES}
+)
+if(CMAKE_DEBUG_POSTFIX)
+  set_target_properties(_freeze_importlib PROPERTIES
+    DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX}
   )
+endif()
 target_link_libraries(_freeze_importlib ${LIBPYTHON_TARGET_LIBRARIES})
 if(builtin_compile_definitions_without_py_limited_api)
   # Workaround for CMake issue #26993 (https://gitlab.kitware.com/cmake/cmake/-/issues/26993):
@@ -561,9 +634,239 @@ if(PY_VERSION VERSION_GREATER_EQUAL "3.8")
         ${SRC_DIR}/Lib/zipimport.py
         ${SRC_DIR}/Python/importlib_zipimport.h
     DEPENDS
-      ${SRC_DIR}/Lib/zipimport.py
-    APPEND
+      _freeze_importlib
+      ${SRC_DIR}/Lib/importlib/_bootstrap_external.py
+      ${SRC_DIR}/Lib/importlib/_bootstrap.py
   )
+  if(PY_VERSION VERSION_GREATER_EQUAL "3.8")
+    add_custom_command(
+      OUTPUT ${LIBPYTHON_FROZEN_SOURCES}
+      COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+          zipimport
+          ${SRC_DIR}/Lib/zipimport.py
+          ${SRC_DIR}/Python/importlib_zipimport.h
+      DEPENDS
+        ${SRC_DIR}/Lib/zipimport.py
+      APPEND
+    )
+  endif()
+else()
+  set(LIBPYTHON_FROZEN_SOURCES
+        ${SRC_DIR}/Python/frozen_modules/importlib._bootstrap.h
+        ${SRC_DIR}/Python/frozen_modules/importlib._bootstrap_external.h
+        ${SRC_DIR}/Python/frozen_modules/zipimport.h
+        ${SRC_DIR}/Python/frozen_modules/abc.h
+        ${SRC_DIR}/Python/frozen_modules/codecs.h
+        ${SRC_DIR}/Python/frozen_modules/io.h
+        ${SRC_DIR}/Python/frozen_modules/_collections_abc.h
+        ${SRC_DIR}/Python/frozen_modules/_sitebuiltins.h
+        ${SRC_DIR}/Python/frozen_modules/genericpath.h
+        ${SRC_DIR}/Python/frozen_modules/ntpath.h
+        ${SRC_DIR}/Python/frozen_modules/posixpath.h
+        ${SRC_DIR}/Python/frozen_modules/os.h
+        ${SRC_DIR}/Python/frozen_modules/site.h
+        ${SRC_DIR}/Python/frozen_modules/stat.h
+        ${SRC_DIR}/Python/frozen_modules/importlib.util.h
+        ${SRC_DIR}/Python/frozen_modules/importlib.machinery.h
+        ${SRC_DIR}/Python/frozen_modules/runpy.h
+        ${SRC_DIR}/Python/frozen_modules/__hello__.h
+        ${SRC_DIR}/Python/frozen_modules/__phello__.h
+        ${SRC_DIR}/Python/frozen_modules/__phello__.ham.h
+        ${SRC_DIR}/Python/frozen_modules/__phello__.ham.eggs.h
+        ${SRC_DIR}/Python/frozen_modules/__phello__.spam.h
+        ${SRC_DIR}/Python/frozen_modules/frozen_only.h
+        ${SRC_DIR}/Python/frozen_modules/getpath.h
+  )
+  add_custom_command(
+        OUTPUT ${LIBPYTHON_FROZEN_SOURCES}
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            importlib._bootstrap
+            ${SRC_DIR}/Lib/importlib/_bootstrap.py
+            ${SRC_DIR}/Python/frozen_modules/importlib._bootstrap.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            importlib._bootstrap_external
+            ${SRC_DIR}/Lib/importlib/_bootstrap_external.py
+            ${SRC_DIR}/Python/frozen_modules/importlib._bootstrap_external.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            zipimport
+            ${SRC_DIR}/Lib/zipimport.py
+            ${SRC_DIR}/Python/frozen_modules/zipimport.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            abc
+            ${SRC_DIR}/Lib/abc.py
+            ${SRC_DIR}/Python/frozen_modules/abc.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            codecs
+            ${SRC_DIR}/Lib/codecs.py
+            ${SRC_DIR}/Python/frozen_modules/codecs.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            io
+            ${SRC_DIR}/Lib/io.py
+            ${SRC_DIR}/Python/frozen_modules/io.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            _collections_abc
+            ${SRC_DIR}/Lib/_collections_abc.py
+            ${SRC_DIR}/Python/frozen_modules/_collections_abc.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            _sitebuiltins
+            ${SRC_DIR}/Lib/_sitebuiltins.py
+            ${SRC_DIR}/Python/frozen_modules/_sitebuiltins.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            genericpath
+            ${SRC_DIR}/Lib/genericpath.py
+            ${SRC_DIR}/Python/frozen_modules/genericpath.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            ntpath
+            ${SRC_DIR}/Lib/ntpath.py
+            ${SRC_DIR}/Python/frozen_modules/ntpath.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            posixpath
+            ${SRC_DIR}/Lib/posixpath.py
+            ${SRC_DIR}/Python/frozen_modules/posixpath.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            os
+            ${SRC_DIR}/Lib/os.py
+            ${SRC_DIR}/Python/frozen_modules/os.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            site
+            ${SRC_DIR}/Lib/site.py
+            ${SRC_DIR}/Python/frozen_modules/site.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            stat
+            ${SRC_DIR}/Lib/stat.py
+            ${SRC_DIR}/Python/frozen_modules/stat.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            importlib.util
+            ${SRC_DIR}/Lib/importlib/util.py
+            ${SRC_DIR}/Python/frozen_modules/importlib.util.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            importlib.machinery
+            ${SRC_DIR}/Lib/importlib/machinery.py
+            ${SRC_DIR}/Python/frozen_modules/importlib.machinery.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            runpy
+            ${SRC_DIR}/Lib/runpy.py
+            ${SRC_DIR}/Python/frozen_modules/runpy.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            __hello__
+            ${SRC_DIR}/Lib/__hello__.py
+            ${SRC_DIR}/Python/frozen_modules/__hello__.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            __phello__
+            ${SRC_DIR}/Lib/__phello__/__init__.py
+            ${SRC_DIR}/Python/frozen_modules/__phello__.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            __phello__.ham
+            ${SRC_DIR}/Lib/__phello__/ham/__init__.py
+            ${SRC_DIR}/Python/frozen_modules/__phello__.ham.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            __phello__.ham.eggs
+            ${SRC_DIR}/Lib/__phello__/ham/eggs.py
+            ${SRC_DIR}/Python/frozen_modules/__phello__.ham.eggs.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            __phello__.spam
+            ${SRC_DIR}/Lib/__phello__/spam.py
+            ${SRC_DIR}/Python/frozen_modules/__phello__.spam.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            frozen_only
+            ${SRC_DIR}/Tools/freeze/flag.py
+            ${SRC_DIR}/Python/frozen_modules/frozen_only.h
+        COMMAND
+        ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:_freeze_importlib>
+            getpath
+            ${SRC_DIR}/Modules/getpath.py
+            ${SRC_DIR}/Python/frozen_modules/getpath.h
+        DEPENDS
+            _freeze_importlib
+            ${SRC_DIR}/Lib/importlib/_bootstrap.py
+            ${SRC_DIR}/Lib/importlib/_bootstrap_external.py
+            ${SRC_DIR}/Lib/zipimport.py
+            ${SRC_DIR}/Lib/abc.py
+            ${SRC_DIR}/Lib/codecs.py
+            ${SRC_DIR}/Lib/io.py
+            ${SRC_DIR}/Lib/_collections_abc.py
+            ${SRC_DIR}/Lib/_sitebuiltins.py
+            ${SRC_DIR}/Lib/genericpath.py
+            ${SRC_DIR}/Lib/ntpath.py
+            ${SRC_DIR}/Lib/posixpath.py
+            ${SRC_DIR}/Lib/os.py
+            ${SRC_DIR}/Lib/site.py
+            ${SRC_DIR}/Lib/stat.py
+            ${SRC_DIR}/Lib/importlib/util.py
+            ${SRC_DIR}/Lib/importlib/machinery.py
+            ${SRC_DIR}/Lib/runpy.py
+            ${SRC_DIR}/Lib/__hello__.py
+            ${SRC_DIR}/Lib/__phello__/__init__.py
+            ${SRC_DIR}/Lib/__phello__/ham/__init__.py
+            ${SRC_DIR}/Lib/__phello__/ham/eggs.py
+            ${SRC_DIR}/Lib/__phello__/spam.py
+            ${SRC_DIR}/Tools/freeze/flag.py
+            ${SRC_DIR}/Modules/getpath.py
+    )
+
+    if(PY_VERSION VERSION_LESS "3.13")
+        if(PY_VERSION VERSION_GREATER_EQUAL "3.12")
+            set(DEEPFREEZE_PY ${SRC_DIR}/Tools/build/deepfreeze.py)
+        else()
+            set(DEEPFREEZE_PY ${SRC_DIR}/Tools/scripts/deepfreeze.py)
+        endif()
+        add_custom_command(
+            OUTPUT ${LIBPYTHON_DEEPFREEZE_SOURCES}
+            COMMAND
+            ${Python3_EXECUTABLE} ${DEEPFREEZE_PY}
+                "${SRC_DIR}/Python/frozen_modules/importlib._bootstrap.h:importlib._bootstrap"
+                "${SRC_DIR}/Python/frozen_modules/importlib._bootstrap_external.h:importlib._bootstrap_external"
+                "${SRC_DIR}/Python/frozen_modules/zipimport.h:zipimport"
+                "${SRC_DIR}/Python/frozen_modules/abc.h:abc"
+                "${SRC_DIR}/Python/frozen_modules/codecs.h:codecs"
+                "${SRC_DIR}/Python/frozen_modules/io.h:io"
+                "${SRC_DIR}/Python/frozen_modules/_collections_abc.h:_collections_abc"
+                "${SRC_DIR}/Python/frozen_modules/_sitebuiltins.h:_sitebuiltins"
+                "${SRC_DIR}/Python/frozen_modules/genericpath.h:genericpath"
+                "${SRC_DIR}/Python/frozen_modules/ntpath.h:ntpath"
+                "${SRC_DIR}/Python/frozen_modules/posixpath.h:posixpath"
+                "${SRC_DIR}/Python/frozen_modules/os.h:os"
+                "${SRC_DIR}/Python/frozen_modules/site.h:site"
+                "${SRC_DIR}/Python/frozen_modules/stat.h:stat"
+                "${SRC_DIR}/Python/frozen_modules/importlib.util.h:importlib.util"
+                "${SRC_DIR}/Python/frozen_modules/importlib.machinery.h:importlib.machinery"
+                "${SRC_DIR}/Python/frozen_modules/runpy.h:runpy"
+                "${SRC_DIR}/Python/frozen_modules/__hello__.h:__hello__"
+                "${SRC_DIR}/Python/frozen_modules/__phello__.h:__phello__"
+                "${SRC_DIR}/Python/frozen_modules/__phello__.ham.h:__phello__.ham"
+                "${SRC_DIR}/Python/frozen_modules/__phello__.ham.eggs.h:__phello__.ham.eggs"
+                "${SRC_DIR}/Python/frozen_modules/__phello__.spam.h:__phello__.spam"
+                "${SRC_DIR}/Python/frozen_modules/frozen_only.h:frozen_only"
+                "-o" "${LIBPYTHON_DEEPFREEZE_SOURCES}"
+            DEPENDS
+            ${DEEPFREEZE_PY}
+            ${LIBPYTHON_FROZEN_SOURCES}
+        )
+    endif()
 endif()
 endif()
 
@@ -777,9 +1080,11 @@ target_compile_definitions(_bootstrap_python
         Py_NO_ENABLE_SHARED
 )
 
-list(APPEND LIBPYTHON_DEEPFREEZE_SOURCES
-    ${SRC_DIR}/Python/deepfreeze/deepfreeze.c
-)
+if(PY_VERSION VERSION_GREATER_EQUAL "3.11" AND PY_VERSION VERSION_LESS "3.13")
+    list(APPEND LIBPYTHON_DEEPFREEZE_SOURCES
+        ${SRC_DIR}/Python/deepfreeze/deepfreeze.c
+    )
+endif()
 
 set(DEEPFREEZE_PY ${SRC_DIR}/Tools/$<IF:$<VERSION_GREATER_EQUAL:${PY_VERSION},3.12>,build,scripts>/deepfreeze.py)
 
@@ -1004,7 +1309,53 @@ if(BUILD_LIBPYTHON_SHARED)
             VERBATIM
         )
         add_custom_target(generate_libpython3stub_lib DEPENDS ${python3stub_lib})
+
+        # Build 'python3.dll'
+        add_library(${targetname} SHARED ${SRC_DIR}/PC/python3dll.c ${SRC_DIR}/PC/python3.def)
+        set_target_properties(${targetname} PROPERTIES
+            OUTPUT_NAME python3
+            LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
+            RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
+            INSTALL_NAME_DIR ${CMAKE_INSTALL_PREFIX}/${LIBPYTHON_LIBDIR}
+        )
+        add_dependencies(${targetname} generate_libpython3stub_lib)
+
+        target_link_libraries(${targetname} ${python3stub_lib})
+    else()
+        # Build 'python3stub.lib' before linking 'python3.dll'
+        set(python3stub_lib ${PROJECT_BINARY_DIR}/${LIBPYTHON_ARCHIVEDIR}/${CMAKE_CFG_INTDIR}/python3stub.lib)
+        set(machine X86)
+        if(${CMAKE_SIZEOF_VOID_P} EQUAL 8)
+            set(machine X64)
+        endif()
+        add_custom_command(
+            OUTPUT ${python3stub_lib}
+            COMMAND lib /nologo /def /out:${python3stub_lib} /MACHINE:${machine}
+            COMMENT "Rebuilding python3stub.lib"
+            VERBATIM
+        )
+        add_custom_target(generate_libpython3stub_lib DEPENDS ${python3stub_lib})
+
+        # Build 'python3.dll'
+        add_library(${targetname} SHARED ${SRC_DIR}/PC/python3dll.c)
+        set_target_properties(${targetname} PROPERTIES
+            OUTPUT_NAME python3
+            LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
+            RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/${LIBPYTHON_LIBDIR}
+            INSTALL_NAME_DIR ${CMAKE_INSTALL_PREFIX}/${LIBPYTHON_LIBDIR}
+        )
+        add_dependencies(${targetname} libpython-shared generate_libpython3stub_lib)
+
+        target_link_libraries(${targetname} ${python3stub_lib})
     endif()
+    add_custom_command(
+        OUTPUT ${python3stub_lib}
+        COMMAND lib /nologo /def:${pythonstub_def} /out:${python3stub_lib} /MACHINE:${machine}
+        COMMENT "Rebuilding python3stub.lib"
+        DEPENDS generate_libpython3stub_def
+        VERBATIM
+    )
+    add_custom_target(generate_libpython3stub_lib DEPENDS ${python3stub_lib})
 
     if(MSVC)
         # Build 'python3.dll'

@@ -32,6 +32,22 @@ if(NOT DEFINED CMAKE_BUILD_WITH_INSTALL_NAME_DIR)
   set(CMAKE_BUILD_WITH_INSTALL_NAME_DIR ON)
 endif()
 
+set(FreeBSD )
+if(CMAKE_SYSTEM MATCHES FreeBSD)
+  set(FreeBSD 1)
+endif()
+
+set(Solaris )
+if(CMAKE_HOST_SOLARIS)
+  set(Solaris 1)
+endif()
+
+include(CheckSymbolExists)
+check_symbol_exists(__COSMOPOLITAN__ "stdio.h" Cosmopolitan)
+if(Cosmopolitan)
+  message(STATUS "Cosmopolitan compiler detected")
+endif()
+
 # Include helper functions
 include(cmake/Extensions.cmake)
 include(CMakeDependentOption)
@@ -170,6 +186,19 @@ if(UNIX)
 else()
     set(WITH_STATIC_DEPENDENCIES 0)
 endif()
+if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+    option(WITH_FREE_THREADING "Enable experimental free-threaded build and disables the GIL" OFF)
+    if(WITH_FREE_THREADING OR WIN32)
+        set(WITH_MIMALLOC ON)
+    else()
+        option(WITH_MIMALLOC "Enable mimalloc allocator" OFF)
+    endif()
+    if(WITH_FREE_THREADING)
+        set(Py_GIL_DISABLED ON)
+    else()
+        set(Py_GIL_DISABLED OFF)
+    endif()
+endif()
 
 # Detect source directory
 set(_landmark "pyconfig.h.in") # CMake will look for this file.
@@ -286,6 +315,9 @@ set(_download_3.9.19_md5 "b4d723903d0a8266b110c3da2f992416")
 set(_download_3.9.20_md5 "896c19e5815ba990a3d1261502ea9f83")
 set(_download_3.9.21_md5 "e61b3568082b57d55fd74cfc7ca020b4")
 set(_download_3.9.22_md5 "8fe76e248a0e149ac23e8e4886397475")
+set(_download_3.9.23_md5 "e6c3c5ba679cc6a1e2932b2fdcafbc3d")
+set(_download_3.9.24_md5 "86920338d557f26b01c9c4ebe1a1db09")
+set(_download_3.9.25_md5 "530c60aacc0d4ad8a683b6c5f0691fc8")
 # 3.10.x
 set(_download_3.10.0_md5 "729e36388ae9a832b01cf9138921b383")
 set(_download_3.10.1_md5 "91822157a97da16203877400c810d93e")
@@ -305,6 +337,9 @@ set(_download_3.10.14_md5 "f67d78c8323a18fe6b945914c51a7aa6")
 set(_download_3.10.15_md5 "b6a2b570ea75ef55f50bfe79d778eb01")
 set(_download_3.10.16_md5 "2515d8571c6fdd7fc620aa9e1cc6d202")
 set(_download_3.10.17_md5 "763324aa2b396ee10a51bfa6c645d8e9")
+set(_download_3.10.18_md5 "035ff701ad6c9183dc4c6de817924892")
+set(_download_3.10.19_md5 "68b1bc7246711d35c168b94695709912")
+set(_download_3.10.20_sha256 "4ff5fd4c5bab803b935019f3e31d7219cebd6f870d00389cea53b88bbe935d1a")
 # 3.11.x
 set(_download_3.11.0_md5 "c5f77f1ea256dc5bdb0897eeb4d35bb0")
 set(_download_3.11.1_md5 "5c986b2865979b393aa50a31c65b64e8")
@@ -319,6 +354,9 @@ set(_download_3.11.9_md5 "bfd4d3bfeac4216ce35d7a503bf02d5c")
 set(_download_3.11.10_md5 "35c36069a43dd57a7e9915deba0f864e")
 set(_download_3.11.11_md5 "9a5b43fcc06810b8ae924b0a080e6569")
 set(_download_3.11.12_md5 "b8bb496014f05f5be180fab74810f40b")
+set(_download_3.11.13_md5 "8abf1b1a9237f01b54572e2ecb246262")
+set(_download_3.11.14_md5 "4ea22126e372171c43ba552800629775")
+set(_download_3.11.15_sha256 "f4de1b10bd6c70cbb9fa1cd71fc5038b832747a74ee59d599c69ce4846defb50")
 # 3.12.x
 set(_download_3.12.0_md5 "d6eda3e1399cef5dfde7c4f319b0596c")
 set(_download_3.12.1_md5 "51c5c22dcbc698483734dff5c8028606")
@@ -331,6 +369,25 @@ set(_download_3.12.7_md5 "5d0c0e4c6a022a87165a9addcd869109")
 set(_download_3.12.8_md5 "304473cf367fa65e450edf4b06b55fcc")
 set(_download_3.12.9_md5 "ce613c72fa9b32fb4f109762d61b249b")
 set(_download_3.12.10_md5 "35c03f014408e26e2b06d576c19cac54")
+set(_download_3.12.11_md5 "45bda920329568dd6650b0ac556d17db")
+set(_download_3.12.12_md5 "4fcf63eed7dd8dd3f0d00cfd5921a681")
+set(_download_3.12.13_sha256 "0816c4761c97ecdb3f50a3924de0a93fd78cb63ee8e6c04201ddfaedca500b0b")
+# 3.13.x
+set(_download_3.13.0_md5 "c29f37220520ec6075fc37d4c62e178b")
+set(_download_3.13.1_md5 "6820ac52d77af870f795dabc64583234")
+set(_download_3.13.2_md5 "6192ce4725d9c9fc0e8a1cd38410b417")
+set(_download_3.13.3_md5 "b3d8c043dcdd52d55d48769a95c8e7d1")
+set(_download_3.13.4_md5 "264bd0fa99f69d05f582d7909cac2d3f")
+set(_download_3.13.5_md5 "88dc0b8317cab6e46e8336995bcc577f")
+set(_download_3.13.6_md5 "d74ea44a15333e1bd161d1844078d4c5")
+set(_download_3.13.7_md5 "138c2e19c835ead10499571e0d4cf189")
+set(_download_3.13.8_md5 "bf0c29867b0c00aa7e9ec3394c979b9a")
+set(_download_3.13.9_md5 "e1791b3b51d412ececd3b95c30573c46")
+set(_download_3.13.10_md5 "cc68814bb8d14a70725d643c64315f9b")
+set(_download_3.13.11_md5 "b0bea9e599a10ab3593ab60ace27b25d")
+set(_download_3.13.12_sha256 "12e7cb170ad2d1a69aee96a1cc7fc8de5b1e97a2bdac51683a3db016ec9a2996")
+set(_download_3.13.13_sha256 "f9cde7b0e2ec8165d7326e2a0f59ea2686ce9d0c617dbbb3d66a7e54d31b74b9")
+set(_download_3.13.14_sha256 "5ae535a36af0ebca6fca176ecb8197f5db9c1cb8c8f0cd12cdf1787046db1f41")
 
 set(_extracted_dir "Python-${PY_VERSION}")
 
@@ -341,12 +398,18 @@ if(NOT EXISTS ${SRC_DIR}/${_landmark} AND DOWNLOAD_SOURCES)
         message(STATUS "${_filename} already downloaded")
     else()
         message(STATUS "Downloading ${_download_link}")
-        if(NOT DEFINED _download_${PY_VERSION}_md5)
-            message(FATAL_ERROR "Selected PY_VERSION [${PY_VERSION}] is not associated with any checksum. Consider updating this CMakeLists.txt setting _download_${PY_VERSION}_md5 variable")
+        if(DEFINED _download_${PY_VERSION}_sha256)
+            set(_checksum_args EXPECTED_HASH SHA256=${_download_${PY_VERSION}_sha256})
+        elseif(DEFINED _download_${PY_VERSION}_md5)
+            set(_checksum_args EXPECTED_MD5 ${_download_${PY_VERSION}_md5})
+        else()
+            message(FATAL_ERROR "Selected PY_VERSION [${PY_VERSION}] is not associated with any checksum. "
+                "Consider updating this CMakeLists.txt by setting _download_${PY_VERSION}_sha256 "
+                "(preferred) or _download_${PY_VERSION}_md5.")
         endif()
         file(
           DOWNLOAD ${_download_link} ${_archive_filepath}
-          EXPECTED_MD5 ${_download_${PY_VERSION}_md5}
+          ${_checksum_args}
           SHOW_PROGRESS
           )
     endif()
@@ -411,6 +474,10 @@ if(NOT "${PYTHON_VERSION}" STREQUAL "${PY_VERSION}")
   set(PYTHON_VERSION "${PY_VERSION}" CACHE STRING "The version of Python to build." FORCE)
 endif()
 
+if(NOT DEFINED PORTABLE_PYTHON_BUILD)
+  set(PORTABLE_PYTHON_BUILD OFF)
+endif()
+
 # Apply patches
 option(PYTHON_APPLY_PATCHES "Apply patches" ON)
 if(PYTHON_APPLY_PATCHES)
@@ -420,6 +487,10 @@ endif()
 # Enable CXX language to support building of _distutils_findvs extension
 if(WIN32)
   enable_language(CXX)
+endif()
+
+if(PY_VERSION VERSION_GREATER_EQUAL "3.11")
+  find_package(Python3 COMPONENTS Interpreter)
 endif()
 
 # Options depending of the python version
@@ -492,11 +563,20 @@ else()
 endif()
 
 # This is the major version number of Python
-set(LIBPYTHON_VERSION ${PY_VERSION_MAJOR}.${PY_VERSION_MINOR})
 if(WIN32)
     set(LIBPYTHON_VERSION ${PY_VERSION_MAJOR}${PY_VERSION_MINOR})
+    if(WITH_FREE_THREADING)
+        set(LIBPYTHON_VERSION ${LIBPYTHON_VERSION}t)
+    endif()
+    if("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+        set(LIBPYTHON python${LIBPYTHON_VERSION}_d)
+    else()
+        set(LIBPYTHON python${LIBPYTHON_VERSION})
+    endif()
+else()
+    set(LIBPYTHON_VERSION ${PY_VERSION_MAJOR}.${PY_VERSION_MINOR})
+    set(LIBPYTHON python${LIBPYTHON_VERSION})
 endif()
-set(LIBPYTHON python${LIBPYTHON_VERSION})
 
 # Proceed to the configure checks
 include(cmake/ConfigureChecks.cmake)
@@ -513,6 +593,9 @@ endif()
 set(PYTHONHOME "${LIBDIR}")
 if(UNIX)
     set(PYTHONHOME "${PYTHONHOME}/${LIBPYTHON}")
+    if(WITH_FREE_THREADING)
+        set(PYTHONHOME "${PYTHONHOME}t")
+    endif()
 endif()
 
 # Install tree directory
@@ -564,6 +647,14 @@ if(UNIX)
     configure_file(cmake/config-unix/pyconfig.h.in
                    ${PYCONFIG_BUILD_DIR}/pyconfig.h)
 elseif(WIN32)
+    if(PY_VERSION VERSION_GREATER_EQUAL "3.13")
+        file(READ ${SRC_DIR}/PC/pyconfig.h.in PYCONFIG_H_CONTENTS)
+        if(WITH_FREE_THREADING)
+            string(REPLACE "/* #define Py_GIL_DISABLED 1 */" "#define Py_GIL_DISABLED 1" PYCONFIG_H_CONTENTS "${PYCONFIG_H_CONTENTS}")
+        endif()
+        file(WRITE ${SRC_DIR}/PC/pyconfig.h "${PYCONFIG_H_CONTENTS}")
+    endif()
+
     set(PYCONFIG_BUILD_DIR ${SRC_DIR}/PC) # In a windows build tree, 'pyconfig.h' is NOT required to
                                           # live along side the python executable.
                                           # See function '_init_posix()' and '_init_non_posix()'
@@ -599,6 +690,7 @@ if(CMAKE_C_COMPILER_ID MATCHES GNU)
     append_if_absent(CMAKE_C_FLAGS "-fno-strict-aliasing")
     append_if_absent(CMAKE_C_FLAGS "-fwrapv")
     append_if_absent(CMAKE_C_FLAGS "-g")
+    append_if_absent(CMAKE_C_FLAGS "-D_DEFAULT_SOURCE")
 elseif(CMAKE_C_COMPILER_ID MATCHES Clang)
     append_if_absent(CMAKE_C_FLAGS "-Wall")
     append_if_absent(CMAKE_C_FLAGS "-g")
